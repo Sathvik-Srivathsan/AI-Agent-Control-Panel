@@ -11,26 +11,40 @@ The application uses **OmniRoute** as an OpenAI-compatible model gateway, allowi
 ## Architecture
 
 ```
-User
-  |
-  v
-Frontend  (React, :5173)
-  |
-  v
-FastAPI   (:8080)
-  |
-  v
-Agent Controller
-  |
-  v
-OmniRoute (:20128)
-  |
-  +---- Cloud LLM
-  |
-  +---- Local Ollama LLM (:11434)  ->  qwen2.5:1.5b
-  |
-  v
-Agent response/tool calls
+┌──────┐     ┌─────────┐     ┌─────────┐     ┌───────────┐     ┌────────┐     ┌──────┐
+│ User │     │ Next.js │     │ FastAPI │     │ OmniRoute │     │ Ollama │     │ Qwen │
+└───┬──┘     └────┬────┘     └────┬────┘     └─────┬─────┘     └────┬───┘     └───┬──┘
+    │             │               │                │                │             │
+    │ Submit agent request        │                │                │             │
+    ├────────────►│               │                │                │             │
+    │             │               │                │                │             │
+    │             │ POST /agents/{id}/run          │                │             │
+    │             ├──────────────►│                │                │             │
+    │             │               │                │                │             │
+    │             │               │ LLM request + API key           │             │
+    │             │               ├───────────────►│                │             │
+    │             │               │                │                │             │
+    │             │               │                │ Route request  │             │
+    │             │               │                ├───────────────►│             │
+    │             │               │                │                │             │
+    │             │               │                │                │ Generate response
+    │             │               │                │                ├────────────►│
+    │             │               │                │                │             │
+    │             │               │                │                │ Model response
+    │             │               │                │                │◄┈┈┈┈┈┈┈┈┈┈┈┈┤
+    │             │               │                │                │             │
+    │             │               │                │ Response       │             │
+    │             │               │                │◄┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┤             │
+    │             │               │                │                │             │
+    │             │               │ LLM response   │                │             │
+    │             │               │◄┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┤                │             │
+    │             │               │                │                │             │
+    │             │ Agent result  │                │                │             │
+    │             │◄┈┈┈┈┈┈┈┈┈┈┈┈┈┈┤                │                │             │
+    │             │               │                │                │             │
+    │ Display response            │                │                │             │
+    │◄┈┈┈┈┈┈┈┈┈┈┈┈┤               │                │                │             │
+    │             │               │                │                │             │
 ```
 
 SQLite stores:
