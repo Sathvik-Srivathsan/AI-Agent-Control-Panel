@@ -20,6 +20,29 @@ def _migrate():
             conn.exec_driver_sql(
                 "ALTER TABLE runs ADD COLUMN llm_requests INTEGER NOT NULL DEFAULT 0"
             )
+        if rows and "thread_id" not in columns:
+            conn.exec_driver_sql(
+                "ALTER TABLE runs ADD COLUMN thread_id TEXT"
+            )
+        if rows and "prompt_tokens" not in columns:
+            conn.exec_driver_sql(
+                "ALTER TABLE runs ADD COLUMN prompt_tokens INTEGER DEFAULT 0"
+            )
+        if rows and "completion_tokens" not in columns:
+            conn.exec_driver_sql(
+                "ALTER TABLE runs ADD COLUMN completion_tokens INTEGER DEFAULT 0"
+            )
+        if rows and "total_tokens" not in columns:
+            conn.exec_driver_sql(
+                "ALTER TABLE runs ADD COLUMN total_tokens INTEGER DEFAULT 0"
+            )
+
+        agent_rows = conn.exec_driver_sql("PRAGMA table_info(agents)").fetchall()
+        agent_columns = {row[1] for row in agent_rows}
+        if agent_rows and "tools" not in agent_columns:
+            conn.exec_driver_sql(
+                "ALTER TABLE agents ADD COLUMN tools TEXT NOT NULL DEFAULT ''"
+            )
 
 
 def get_db():

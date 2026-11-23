@@ -10,6 +10,8 @@ export default function Layout() {
         <nav>
           <NavLink to="/" end>Dashboard</NavLink>
           <NavLink to="/agents">Agents</NavLink>
+          <NavLink to="/workspace">Workspace</NavLink>
+          <NavLink to="/templates">Templates</NavLink>
           <NavLink to="/runs">Run History</NavLink>
         </nav>
       </aside>

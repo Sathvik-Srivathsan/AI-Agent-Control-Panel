@@ -6,6 +6,8 @@ from app.db.database import init_db, SessionLocal
 from app.db.seed import seed_agents
 from app.api.routes_agents import router as agents_router
 from app.api.routes_runs import router as runs_router
+from app.api.routes_templates import router as templates_router
+from app.api.routes_workspace import router as workspace_router
 
 
 @asynccontextmanager
@@ -34,6 +36,8 @@ app.add_middleware(
 
 app.include_router(agents_router)
 app.include_router(runs_router)
+app.include_router(templates_router)
+app.include_router(workspace_router)
 
 
 @app.get("/health")

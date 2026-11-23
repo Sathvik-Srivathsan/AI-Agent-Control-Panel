@@ -11,6 +11,7 @@ class Settings(BaseSettings):
     OMNIROUTE_API_KEY: str = ""
     MODEL: str = ""
     WORKSPACE_DIR: str = "./workspace"
+    TAVILY_API_KEY: str = ""
 
     model_config = SettingsConfigDict(env_file=_ENV_FILES, env_file_encoding="utf-8")
 

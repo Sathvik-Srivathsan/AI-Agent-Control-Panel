@@ -3,6 +3,8 @@ import Layout from "./components/Layout";
 import Dashboard from "./pages/Dashboard";
 import AgentList from "./pages/AgentList";
 import AgentDetail from "./pages/AgentDetail";
+import WorkspaceExplorer from "./pages/WorkspaceExplorer";
+import PromptTemplates from "./pages/PromptTemplates";
 import RunHistory from "./pages/RunHistory";
 import RunDetail from "./pages/RunDetail";
 import "./App.css";
@@ -15,6 +17,8 @@ function App() {
           <Route path="/" element={<Dashboard />} />
           <Route path="/agents" element={<AgentList />} />
           <Route path="/agents/:agentId" element={<AgentDetail />} />
+          <Route path="/workspace" element={<WorkspaceExplorer />} />
+          <Route path="/templates" element={<PromptTemplates />} />
           <Route path="/runs" element={<RunHistory />} />
           <Route path="/runs/:runId" element={<RunDetail />} />
         </Route>

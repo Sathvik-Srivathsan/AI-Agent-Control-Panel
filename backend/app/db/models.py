@@ -14,6 +14,7 @@ class Agent(Base):
     description = Column(Text, nullable=False, default="")
     system_prompt = Column(Text, nullable=False, default="")
     model = Column(String, nullable=False, default="")
+    tools = Column(Text, nullable=False, default="")
     enabled = Column(Boolean, nullable=False, default=True)
     created_at = Column(DateTime, nullable=False, server_default=func.now())
     updated_at = Column(DateTime, nullable=False, server_default=func.now(), onupdate=func.now())
@@ -34,6 +35,10 @@ class Run(Base):
     completed_at = Column(DateTime, nullable=True)
     duration_ms = Column(Integer, nullable=True)
     llm_requests = Column(Integer, nullable=False, default=0)
+    thread_id = Column(String, nullable=True)
+    prompt_tokens = Column(Integer, nullable=True, default=0)
+    completion_tokens = Column(Integer, nullable=True, default=0)
+    total_tokens = Column(Integer, nullable=True, default=0)
     error = Column(Text, nullable=True)
 
     agent = relationship("Agent", back_populates="runs")
@@ -67,3 +72,15 @@ class Message(Base):
     created_at = Column(DateTime, nullable=False, server_default=func.now())
 
     run = relationship("Run", back_populates="messages")
+
+
+class PromptTemplate(Base):
+    __tablename__ = "prompt_templates"
+
+    id = Column(String, primary_key=True)
+    title = Column(String, nullable=False)
+    description = Column(Text, nullable=False, default="")
+    category = Column(String, nullable=False, default="general")
+    template = Column(Text, nullable=False)
+    created_at = Column(DateTime, nullable=False, server_default=func.now())
+

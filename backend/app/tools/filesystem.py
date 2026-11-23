@@ -42,3 +42,14 @@ def read_file(path: str) -> str:
     except UnicodeDecodeError:
         return f"Error: file '{path}' is not a text file"
     return content
+
+
+@register_tool("write_file")
+def write_file(path: str, content: str) -> str:
+    target = _validate_path(path)
+    if target.is_dir():
+        return f"Error: path '{path}' is a directory, not a file"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(content, encoding="utf-8")
+    return f"Successfully wrote {len(content)} characters to '{path}'"
+

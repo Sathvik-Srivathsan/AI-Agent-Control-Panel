@@ -16,11 +16,53 @@ export async function fetchAgent(agentId) {
   return res.json();
 }
 
-export async function runAgent(agentId, prompt) {
+export async function createAgent(data) {
+  const res = await fetch(`${API_BASE}/agents`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Failed to create agent");
+  }
+  return res.json();
+}
+
+export async function updateAgent(agentId, data) {
+  const res = await fetch(`${API_BASE}/agents/${agentId}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Failed to update agent");
+  }
+  return res.json();
+}
+
+export async function deleteAgent(agentId) {
+  const res = await fetch(`${API_BASE}/agents/${agentId}`, {
+    method: "DELETE",
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Failed to delete agent");
+  }
+  return res.json();
+}
+
+export async function fetchTools() {
+  const res = await fetch(`${API_BASE}/tools`);
+  return res.json();
+}
+
+export async function runAgent(agentId, prompt, threadId = null) {
   const res = await fetch(`${API_BASE}/agents/${agentId}/run`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ prompt }),
+    body: JSON.stringify({ prompt, thread_id: threadId }),
   });
   if (!res.ok) {
     const err = await res.json();
@@ -29,8 +71,47 @@ export async function runAgent(agentId, prompt) {
   return res.json();
 }
 
-export async function fetchRuns() {
-  const res = await fetch(`${API_BASE}/runs`);
+export async function runAgentStream(agentId, prompt, threadId = null, onEvent = () => {}) {
+  const res = await fetch(`${API_BASE}/agents/${agentId}/run/stream`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ prompt, thread_id: threadId }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Stream failed");
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder("utf-8");
+  let buffer = "";
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split("\n\n");
+    buffer = lines.pop(); // keep remainder
+
+    for (const line of lines) {
+      if (line.startsWith("data: ")) {
+        try {
+          const payload = JSON.parse(line.slice(6));
+          onEvent(payload);
+        } catch (e) {
+          console.error("Failed to parse SSE payload", e);
+        }
+      }
+    }
+  }
+}
+
+export async function fetchRuns(threadId = null, agentId = null) {
+  const params = new URLSearchParams();
+  if (threadId) params.append("thread_id", threadId);
+  if (agentId) params.append("agent_id", agentId);
+  const q = params.toString() ? `?${params.toString()}` : "";
+  const res = await fetch(`${API_BASE}/runs${q}`);
   return res.json();
 }
 
@@ -54,5 +135,69 @@ export async function fetchRunMessages(runId) {
 
 export async function fetchMetrics() {
   const res = await fetch(`${API_BASE}/metrics`);
+  return res.json();
+}
+
+export async function fetchPromptTemplates() {
+  const res = await fetch(`${API_BASE}/prompt-templates`);
+  return res.json();
+}
+
+export async function createPromptTemplate(data) {
+  const res = await fetch(`${API_BASE}/prompt-templates`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Failed to create prompt template");
+  }
+  return res.json();
+}
+
+export async function deletePromptTemplate(templateId) {
+  const res = await fetch(`${API_BASE}/prompt-templates/${templateId}`, {
+    method: "DELETE",
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Failed to delete template");
+  }
+  return res.json();
+}
+
+export async function fetchWorkspaceFiles() {
+  const res = await fetch(`${API_BASE}/workspace`);
+  return res.json();
+}
+
+export async function fetchWorkspaceFile(path) {
+  const res = await fetch(`${API_BASE}/workspace/file?path=${encodeURIComponent(path)}`);
+  if (!res.ok) throw new Error("Failed to load file");
+  return res.json();
+}
+
+export async function saveWorkspaceFile(path, content) {
+  const res = await fetch(`${API_BASE}/workspace/file`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ path, content }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Failed to save file");
+  }
+  return res.json();
+}
+
+export async function deleteWorkspaceFile(path) {
+  const res = await fetch(`${API_BASE}/workspace/file?path=${encodeURIComponent(path)}`, {
+    method: "DELETE",
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Failed to delete file");
+  }
   return res.json();
 }
