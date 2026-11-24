@@ -8,6 +8,7 @@ from app.api.routes_agents import router as agents_router
 from app.api.routes_runs import router as runs_router
 from app.api.routes_templates import router as templates_router
 from app.api.routes_workspace import router as workspace_router
+from app.api.routes_evals import router as evals_router
 
 
 @asynccontextmanager
@@ -38,6 +39,7 @@ app.include_router(agents_router)
 app.include_router(runs_router)
 app.include_router(templates_router)
 app.include_router(workspace_router)
+app.include_router(evals_router)
 
 
 @app.get("/health")

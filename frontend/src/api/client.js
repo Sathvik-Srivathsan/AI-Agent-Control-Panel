@@ -201,3 +201,52 @@ export async function deleteWorkspaceFile(path) {
   }
   return res.json();
 }
+
+export async function fetchEvalSuites() {
+  const res = await fetch(`${API_BASE}/evals/suites`);
+  return res.json();
+}
+
+export async function fetchEvalSuite(suiteId) {
+  const res = await fetch(`${API_BASE}/evals/suites/${suiteId}`);
+  if (!res.ok) throw new Error("Suite not found");
+  return res.json();
+}
+
+export async function runEvalSuite(suiteId, agentId) {
+  const res = await fetch(`${API_BASE}/evals/suites/${suiteId}/run`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ agent_id: agentId }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Eval run failed");
+  }
+  return res.json();
+}
+
+export async function fetchEvalRun(evalRunId) {
+  const res = await fetch(`${API_BASE}/evals/runs/${evalRunId}`);
+  if (!res.ok) throw new Error("Eval run not found");
+  return res.json();
+}
+
+export async function fetchMcpServers() {
+  const res = await fetch(`${API_BASE}/evals/mcp/servers`);
+  return res.json();
+}
+
+export async function registerMcpServer(data) {
+  const res = await fetch(`${API_BASE}/evals/mcp/servers`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Failed to register MCP server");
+  }
+  return res.json();
+}
+

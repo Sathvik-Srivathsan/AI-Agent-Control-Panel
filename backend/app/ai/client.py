@@ -33,6 +33,26 @@ class LLMClient:
         self.api_key = settings.OMNIROUTE_API_KEY
         self.model = settings.MODEL
 
+    @staticmethod
+    def _serialize_messages(messages: list[LLMMessage]) -> list[dict[str, Any]]:
+        """Serialize messages preserving tool_calls and tool_call_id fields."""
+        serialized = []
+        for m in messages:
+            msg: dict[str, Any] = {"role": m.role, "content": m.content or ""}
+            if m.tool_calls:
+                msg["tool_calls"] = [
+                    {
+                        "id": tc["id"],
+                        "type": "function",
+                        "function": tc["function"],
+                    }
+                    for tc in m.tool_calls
+                ]
+            if m.tool_call_id:
+                msg["tool_call_id"] = m.tool_call_id
+            serialized.append(msg)
+        return serialized
+
     def chat(
         self,
         messages: list[LLMMessage],
@@ -40,7 +60,7 @@ class LLMClient:
     ) -> LLMResponse:
         payload: dict[str, Any] = {
             "model": self.model,
-            "messages": [{"role": m.role, "content": m.content} for m in messages],
+            "messages": self._serialize_messages(messages),
         }
         if tools:
             payload["tools"] = tools
