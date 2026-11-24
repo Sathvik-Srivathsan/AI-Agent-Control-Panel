@@ -5,6 +5,7 @@ import AgentList from "./pages/AgentList";
 import AgentDetail from "./pages/AgentDetail";
 import WorkspaceExplorer from "./pages/WorkspaceExplorer";
 import PromptTemplates from "./pages/PromptTemplates";
+import Evaluations from "./pages/Evaluations";
 import RunHistory from "./pages/RunHistory";
 import RunDetail from "./pages/RunDetail";
 import "./App.css";
@@ -19,6 +20,7 @@ function App() {
           <Route path="/agents/:agentId" element={<AgentDetail />} />
           <Route path="/workspace" element={<WorkspaceExplorer />} />
           <Route path="/templates" element={<PromptTemplates />} />
+          <Route path="/evals" element={<Evaluations />} />
           <Route path="/runs" element={<RunHistory />} />
           <Route path="/runs/:runId" element={<RunDetail />} />
         </Route>
