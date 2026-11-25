@@ -125,20 +125,37 @@ def run_agent(
 
             response: LLMResponse = llm_client.chat(messages, tools=tool_defs)
         except Exception as e:
-            err_msg = str(e)
-            if on_event:
-                on_event("error", {"error": err_msg})
-            return AgentRunResult(
-                final_response="",
-                status="error",
-                tool_calls=tool_call_records,
-                llm_requests=llm_requests,
-                messages=messages,
-                prompt_tokens=prompt_tokens,
-                completion_tokens=completion_tokens,
-                total_tokens=prompt_tokens + completion_tokens,
-                error=err_msg,
-            )
+            # If tools already ran and the follow-up call timed out on CPU prefill,
+            # retry once without tool schemas to cut prompt size and synthesize the answer.
+            if tool_call_records and tool_defs:
+                try:
+                    llm_requests += 1
+                    retry_msgs = list(messages) + [
+                        LLMMessage(
+                            role="user",
+                            content="Summarize your findings concisely based on the tool outputs above.",
+                        )
+                    ]
+                    response = llm_client.chat(retry_msgs, tools=None)
+                except Exception as retry_err:
+                    e = retry_err
+                else:
+                    e = None
+            if e is not None:
+                err_msg = str(e)
+                if on_event:
+                    on_event("error", {"error": err_msg})
+                return AgentRunResult(
+                    final_response="",
+                    status="error",
+                    tool_calls=tool_call_records,
+                    llm_requests=llm_requests,
+                    messages=messages,
+                    prompt_tokens=prompt_tokens,
+                    completion_tokens=completion_tokens,
+                    total_tokens=prompt_tokens + completion_tokens,
+                    error=err_msg,
+                )
 
         usage = response.raw.get("usage") if isinstance(response.raw, dict) else None
         if usage:

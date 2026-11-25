@@ -154,3 +154,24 @@ def test_client_chat_stream_reassembles_chunks():
     assert result.tool_calls[0].function == "list_files"
     assert result.tool_calls[0].arguments == '{"path": ""}'
     assert result.raw["usage"]["prompt_tokens"] == 10
+
+
+def test_client_chat_stream_raises_on_sse_error():
+    import pytest
+
+    mock_stream_resp = MagicMock()
+    mock_stream_resp.raise_for_status = MagicMock()
+    mock_stream_resp.iter_lines.return_value = iter(['data: {"error": {"message": "504 timeout"}}'])
+
+    mock_stream_cm = MagicMock()
+    mock_stream_cm.__enter__ = MagicMock(return_value=mock_stream_resp)
+    mock_stream_cm.__exit__ = MagicMock(return_value=False)
+
+    with patch("app.ai.client.httpx.Client") as MockClient:
+        MockClient.return_value.__enter__ = MagicMock(return_value=MockClient.return_value)
+        MockClient.return_value.__exit__ = MagicMock(return_value=False)
+        MockClient.return_value.stream.return_value = mock_stream_cm
+
+        client = LLMClient(stream=True)
+        with pytest.raises(RuntimeError, match="504 timeout"):
+            client.chat([LLMMessage(role="user", content="Hi")])

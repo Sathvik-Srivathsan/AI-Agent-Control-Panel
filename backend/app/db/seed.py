@@ -98,11 +98,11 @@ def seed_agents(db: Session):
         # --- Code Assistant (Read-only Inspection & Review) ---
         {
             "id": "code-review",
-            "title": "Full Workspace Code Review",
-            "description": "List all workspace files, inspect Python modules, and report bugs, code smells, and risks.",
+            "title": "Workspace Code Review",
+            "description": "List workspace files, inspect calculator.py and auth_service.py, and report concrete bugs and risks.",
             "category": "Code Quality",
             "agent_id": "code-assistant",
-            "template": "List all files in the workspace, read every Python module (calculator.py, auth_service.py, data_processor.py, hello.py), and provide a structured code review listing concrete bugs and maintainability issues with filenames.",
+            "template": "List all files in the workspace, then read calculator.py and auth_service.py and provide a concise code review listing concrete bugs and security issues with filenames.",
         },
         {
             "id": "ca-bug-hunt",

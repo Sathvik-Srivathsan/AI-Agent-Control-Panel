@@ -141,3 +141,29 @@ def test_run_agent_inline_tool_call_fallback():
     assert len(result.tool_calls) == 1
     assert result.tool_calls[0].tool_name == "list_files"
     assert result.llm_requests == 2
+
+
+def test_run_agent_retries_without_tools_after_tool_timeout():
+    agent = make_agent()
+
+    tool_response = LLMResponse(
+        content=None,
+        tool_calls=[LLMToolCall(id="call_1", function="read_file", arguments='{"path": "hello.py"}')],
+        finish_reason="tool_calls",
+    )
+    fallback_response = LLMResponse(content="Summary after retry", finish_reason="stop")
+
+    mock_client = MagicMock(spec=LLMClient)
+    mock_client.chat.side_effect = [
+        tool_response,
+        RuntimeError("504 timeout"),
+        fallback_response,
+    ]
+
+    with patch("app.ai.agent.execute_tool", return_value="def greet(): pass"):
+        result = run_agent(agent, "review hello.py", mock_client)
+
+    assert result.status == "success"
+    assert result.final_response == "Summary after retry"
+    assert result.llm_requests == 3
+    assert mock_client.chat.call_args_list[2][1]["tools"] is None

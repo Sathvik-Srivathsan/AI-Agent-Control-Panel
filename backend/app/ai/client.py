@@ -136,6 +136,11 @@ class LLMClient:
                     except json.JSONDecodeError:
                         continue
 
+                    if chunk.get("error"):
+                        err_obj = chunk["error"]
+                        err_msg = err_obj.get("message", str(err_obj)) if isinstance(err_obj, dict) else str(err_obj)
+                        raise RuntimeError(f"LLM stream error: {err_msg}")
+
                     if chunk.get("usage"):
                         usage = chunk["usage"]
                     choices = chunk.get("choices") or []
@@ -178,6 +183,8 @@ class LLMClient:
             if tool_acc[idx]["name"]
         ]
         full_content = "".join(content_parts) if content_parts else None
+        if full_content is None and not tool_calls:
+            raise RuntimeError("Empty response received from LLM gateway (upstream may have timed out)")
         raw = {"usage": usage} if usage else {}
         return LLMResponse(
             content=full_content,

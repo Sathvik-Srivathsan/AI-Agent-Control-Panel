@@ -340,6 +340,25 @@ export default function Evaluations() {
                           Error: {r.error}
                         </div>
                       )}
+                      {r.actual_response && (
+                        <div style={{ marginTop: "8px", fontSize: "12px" }}>
+                          <div style={{ fontWeight: 600, marginBottom: "4px" }}>Generated Response:</div>
+                          <pre
+                            style={{
+                              margin: 0,
+                              padding: "8px",
+                              backgroundColor: "rgba(0,0,0,0.3)",
+                              borderRadius: "4px",
+                              whiteSpace: "pre-wrap",
+                              wordBreak: "break-word",
+                              maxHeight: "180px",
+                              overflowY: "auto",
+                            }}
+                          >
+                            {r.actual_response}
+                          </pre>
+                        </div>
+                      )}
                       {/* Assertion List */}
                       {r.assertions?.length > 0 && (
                         <div style={{ marginTop: "8px", fontSize: "12px" }}>
