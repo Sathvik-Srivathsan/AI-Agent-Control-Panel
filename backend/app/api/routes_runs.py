@@ -1,6 +1,8 @@
 import json
 import uuid
 import time
+import queue
+import threading
 from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
@@ -304,21 +306,54 @@ def run_agent_stream_endpoint(agent_id: str, req: RunRequest, db: Session = Depe
             stream_db.add(Message(id=str(uuid.uuid4()), run_id=run_id, role="user", content=req.prompt))
             stream_db.commit()
 
+            # Initial start event
             yield f"data: {json.dumps({'event': 'start', 'run_id': run_id, 'thread_id': thread_id})}\n\n"
 
-            events = []
-
-            def on_event(ev_name: str, payload: dict):
-                events.append((ev_name, payload))
-
+            event_q: queue.Queue = queue.Queue()
             history = _get_thread_history(stream_db, req.thread_id) if req.thread_id else []
             llm_client = LLMClient()
 
-            # Execute run_agent with event callback
-            result = run_agent(agent, req.prompt, llm_client, history=history, on_event=on_event)
+            def on_event(ev_name: str, payload: dict):
+                event_q.put((ev_name, payload))
 
-            for ev_name, payload in events:
-                yield f"data: {json.dumps({'event': ev_name, **payload})}\n\n"
+            worker_result = {}
+            worker_error = []
+
+            def worker():
+                try:
+                    res = run_agent(agent, req.prompt, llm_client, history=history, on_event=on_event)
+                    worker_result["result"] = res
+                except Exception as e:
+                    worker_error.append(e)
+                finally:
+                    event_q.put(None)  # Sentinel for completion
+
+            worker_thread = threading.Thread(target=worker, daemon=True)
+            worker_thread.start()
+
+            # Stream events in real-time with keep-alive heartbeats
+            while True:
+                try:
+                    item = event_q.get(timeout=1.5)
+                    if item is None:
+                        break
+                    ev_name, payload = item
+                    yield f"data: {json.dumps({'event': ev_name, **payload})}\n\n"
+                except queue.Empty:
+                    # Keep-alive heartbeat comment to prevent browser/socket timeout
+                    yield ": ping\n\n"
+
+            worker_thread.join(timeout=5.0)
+
+            if worker_error:
+                err_msg = str(worker_error[0])
+                yield f"data: {json.dumps({'event': 'error', 'error': err_msg})}\n\n"
+                return
+
+            result = worker_result.get("result")
+            if not result:
+                yield f"data: {json.dumps({'event': 'error', 'error': 'Agent execution returned no result'})}\n\n"
+                return
 
             duration_ms = int((time.time() - start_time) * 1000)
             run.status = result.status
@@ -367,7 +402,10 @@ def run_agent_stream_endpoint(agent_id: str, req: RunRequest, db: Session = Depe
             yield f"data: {json.dumps({'event': 'done', 'run_id': run_id, 'status': result.status, 'response': result.final_response, 'duration_ms': duration_ms})}\n\n"
         except Exception as e:
             yield f"data: {json.dumps({'event': 'error', 'error': str(e)})}\n\n"
-        finally:
-            pass
 
-    return StreamingResponse(event_generator(), media_type="text/event-stream")
+    headers = {
+        "Cache-Control": "no-cache, no-transform",
+        "Connection": "keep-alive",
+        "X-Accel-Buffering": "no",
+    }
+    return StreamingResponse(event_generator(), media_type="text/event-stream", headers=headers)

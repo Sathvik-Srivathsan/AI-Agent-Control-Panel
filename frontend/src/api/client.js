@@ -79,30 +79,54 @@ export async function runAgentStream(agentId, prompt, threadId = null, onEvent =
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
-    throw new Error(err.detail || "Stream failed");
+    throw new Error(err.detail || "Stream connection failed");
   }
 
   const reader = res.body.getReader();
   const decoder = new TextDecoder("utf-8");
   let buffer = "";
+  let receivedDone = false;
 
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-    const lines = buffer.split("\n\n");
-    buffer = lines.pop(); // keep remainder
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split("\n\n");
+      buffer = lines.pop() || "";
 
-    for (const line of lines) {
-      if (line.startsWith("data: ")) {
-        try {
-          const payload = JSON.parse(line.slice(6));
-          onEvent(payload);
-        } catch (e) {
-          console.error("Failed to parse SSE payload", e);
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (!trimmed || trimmed.startsWith(":")) {
+          // Keepalive comment or empty line, ignore
+          continue;
+        }
+        if (trimmed.startsWith("data: ")) {
+          try {
+            const payload = JSON.parse(trimmed.slice(6));
+            if (payload.event === "done") {
+              receivedDone = true;
+            }
+            onEvent(payload);
+          } catch (e) {
+            console.warn("Failed to parse SSE line:", trimmed, e);
+          }
         }
       }
     }
+  } catch (err) {
+    // If the reader threw an input stream error but we already processed 'done', ignore
+    if (!receivedDone) {
+      throw new Error(
+        err.message?.includes("input stream")
+          ? "Stream interrupted by browser. The model is running; switch off 'Stream' toggle for non-streaming execution."
+          : (err.message || "Streaming failed")
+      );
+    }
+  } finally {
+    try {
+      reader.releaseLock();
+    } catch (_) {}
   }
 }
 

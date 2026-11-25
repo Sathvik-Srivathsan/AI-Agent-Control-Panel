@@ -10,7 +10,7 @@ export default function AgentDetail() {
   const [templates, setTemplates] = useState([]);
   const [prompt, setPrompt] = useState(location.state?.prefilledPrompt || "");
   const [running, setRunning] = useState(false);
-  const [useStream, setUseStream] = useState(true);
+  const [useStream, setUseStream] = useState(false);
   const [useThread, setUseThread] = useState(true);
   const [threadId, setThreadId] = useState(null);
   const [streamEvents, setStreamEvents] = useState([]);
@@ -93,7 +93,13 @@ export default function AgentDetail() {
           }
         });
       } catch (e) {
-        setError(e.message);
+        console.warn("Stream interrupted, attempting standard run fallback...", e);
+        try {
+          const res = await runAgent(agentId, prompt, currentThread);
+          setResult(res);
+        } catch (fallbackErr) {
+          setError(fallbackErr.message || e.message);
+        }
       } finally {
         setRunning(false);
       }
