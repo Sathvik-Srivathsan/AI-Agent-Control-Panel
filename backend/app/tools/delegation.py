@@ -17,7 +17,7 @@ def delegate_task(agent_id: str, prompt: str) -> str:
         if not target_agent.enabled:
             return f"Error: Agent '{agent_id}' is disabled"
 
-        client = LLMClient()
+        client = LLMClient(stream=True)
         result = run_agent(target_agent, prompt, client)
         if result.status == "error":
             return f"Delegation error from '{agent_id}': {result.error}"

@@ -10,8 +10,10 @@ export default function PromptTemplates() {
   const [showModal, setShowModal] = useState(false);
   const [newTitle, setNewTitle] = useState("");
   const [newCategory, setNewCategory] = useState("Code Quality");
+  const [newAgentId, setNewAgentId] = useState("all");
   const [newDescription, setNewDescription] = useState("");
   const [newTemplate, setNewTemplate] = useState("");
+  const [filterAgent, setFilterAgent] = useState("all-view");
   const navigate = useNavigate();
 
   const loadData = async () => {
@@ -38,6 +40,7 @@ export default function PromptTemplates() {
       await createPromptTemplate({
         title: newTitle,
         category: newCategory,
+        agent_id: newAgentId,
         description: newDescription,
         template: newTemplate,
       });
@@ -45,6 +48,7 @@ export default function PromptTemplates() {
       setNewTitle("");
       setNewDescription("");
       setNewTemplate("");
+      setNewAgentId("all");
       loadData();
     } catch (err) {
       alert(`Error creating template: ${err.message}`);
@@ -61,31 +65,50 @@ export default function PromptTemplates() {
     }
   };
 
-  const handleUseTemplate = (templateText) => {
-    const defaultAgent = agents[0]?.id || "code-assistant";
-    navigate(`/agents/${defaultAgent}`, { state: { prefilledPrompt: templateText } });
+  const handleUseTemplate = (tpl) => {
+    const targetAgent =
+      tpl.agent_id && tpl.agent_id !== "all"
+        ? tpl.agent_id
+        : agents[0]?.id || "code-assistant";
+    navigate(`/agents/${targetAgent}`, { state: { prefilledPrompt: tpl.template } });
   };
+
+  const visibleTemplates =
+    filterAgent === "all-view"
+      ? templates
+      : templates.filter((t) => t.agent_id === filterAgent || t.agent_id === "all");
 
   return (
     <div className="templates-page">
-      <div className="page-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+      <div className="page-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px", flexWrap: "wrap" }}>
         <div>
           <h2>Prompt Templates</h2>
-          <p className="subtitle">Pre-configured recipes and reusable task prompts for agents.</p>
+          <p className="subtitle">Workspace-grounded task prompts tailored per agent type.</p>
         </div>
-        <button className="btn btn-primary" onClick={() => setShowModal(true)}>+ New Template</button>
+        <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
+          <select value={filterAgent} onChange={(e) => setFilterAgent(e.target.value)} style={{ padding: "6px 10px" }}>
+            <option value="all-view">All Agents ({templates.length})</option>
+            {agents.map((a) => (
+              <option key={a.id} value={a.id}>{a.name}</option>
+            ))}
+          </select>
+          <button className="btn btn-primary" onClick={() => setShowModal(true)}>+ New Template</button>
+        </div>
       </div>
 
       {error && <div className="error-banner">{error}</div>}
       {loading && <p>Loading templates...</p>}
 
       <div className="templates-grid">
-        {templates.map((tpl) => (
+        {visibleTemplates.map((tpl) => (
           <div key={tpl.id} className="card template-card">
             <div className="card-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
               <div>
-                <span className="badge category-badge">{tpl.category}</span>
-                <h3 style={{ marginTop: "4px" }}>{tpl.title}</h3>
+                <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+                  <span className="badge category-badge">{tpl.category}</span>
+                  <span className="badge" style={{ opacity: 0.85 }}>{tpl.agent_id || "all"}</span>
+                </div>
+                <h3 style={{ marginTop: "6px" }}>{tpl.title}</h3>
               </div>
               <button
                 className="btn-link text-danger"
@@ -113,7 +136,7 @@ export default function PromptTemplates() {
               </button>
               <button
                 className="btn btn-primary"
-                onClick={() => handleUseTemplate(tpl.template)}
+                onClick={() => handleUseTemplate(tpl)}
               >
                 Use with Agent
               </button>
@@ -140,12 +163,24 @@ export default function PromptTemplates() {
                 />
               </label>
               <label>
+                Target Agent:
+                <select value={newAgentId} onChange={(e) => setNewAgentId(e.target.value)}>
+                  <option value="all">All Agents</option>
+                  {agents.map((a) => (
+                    <option key={a.id} value={a.id}>{a.name} ({a.id})</option>
+                  ))}
+                </select>
+              </label>
+              <label>
                 Category:
                 <select value={newCategory} onChange={(e) => setNewCategory(e.target.value)}>
                   <option value="Code Quality">Code Quality</option>
+                  <option value="Engineering">Engineering</option>
                   <option value="Testing">Testing</option>
                   <option value="Security">Security</option>
-                  <option value="Research">Research</option>
+                  <option value="Debugging">Debugging</option>
+                  <option value="Refactoring">Refactoring</option>
+                  <option value="QA">QA</option>
                   <option value="General">General</option>
                 </select>
               </label>

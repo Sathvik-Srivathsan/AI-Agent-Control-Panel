@@ -121,3 +121,36 @@ def test_build_tool_definitions_contains_names():
     names = [t["function"]["name"] for t in tools]
     assert "list_files" in names
     assert "read_file" in names
+
+
+def test_client_chat_stream_reassembles_chunks():
+    sse_lines = [
+        'data: {"choices":[{"index":0,"delta":{"content":"Hello "}}]}',
+        'data: {"choices":[{"index":0,"delta":{"content":"world"}}]}',
+        'data: {"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"call_1","function":{"name":"list_files","arguments":"{\\"path\\": "}}]}}]}',
+        'data: {"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"\\"\\"}"}}]},"finish_reason":"tool_calls"}]}',
+        'data: {"choices":[],"usage":{"prompt_tokens":10,"completion_tokens":5}}',
+        "data: [DONE]",
+    ]
+    mock_stream_resp = MagicMock()
+    mock_stream_resp.raise_for_status = MagicMock()
+    mock_stream_resp.iter_lines.return_value = iter(sse_lines)
+
+    mock_stream_cm = MagicMock()
+    mock_stream_cm.__enter__ = MagicMock(return_value=mock_stream_resp)
+    mock_stream_cm.__exit__ = MagicMock(return_value=False)
+
+    with patch("app.ai.client.httpx.Client") as MockClient:
+        MockClient.return_value.__enter__ = MagicMock(return_value=MockClient.return_value)
+        MockClient.return_value.__exit__ = MagicMock(return_value=False)
+        MockClient.return_value.stream.return_value = mock_stream_cm
+
+        client = LLMClient(stream=True)
+        result = client.chat([LLMMessage(role="user", content="Hi")])
+
+    assert result.content == "Hello world"
+    assert len(result.tool_calls) == 1
+    assert result.tool_calls[0].id == "call_1"
+    assert result.tool_calls[0].function == "list_files"
+    assert result.tool_calls[0].arguments == '{"path": ""}'
+    assert result.raw["usage"]["prompt_tokens"] == 10

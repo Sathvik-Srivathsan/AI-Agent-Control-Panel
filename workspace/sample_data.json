@@ -1,0 +1,10 @@
+{
+  "project": "Demo Workspace App",
+  "orders": [
+    {"id": "ORD-101", "customer": "Alice", "amount": 120.50, "status": "completed"},
+    {"id": "ORD-102", "customer": "Bob", "amount": 45.00, "status": "pending"},
+    {"id": "ORD-103", "customer": "Charlie", "amount": 299.99, "status": "completed"},
+    {"id": "ORD-104", "customer": "Diana", "amount": 15.00, "status": "refunded"},
+    {"id": "ORD-105", "customer": "Eve", "amount": 89.25, "status": "completed"}
+  ]
+}

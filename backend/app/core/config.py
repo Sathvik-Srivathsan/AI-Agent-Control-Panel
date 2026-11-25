@@ -17,6 +17,8 @@ class Settings(BaseSettings):
 
     @property
     def workspace_path(self) -> Path:
+        if self.WORKSPACE_DIR == "./workspace":
+            return (_PROJECT_ROOT / "workspace").resolve()
         return Path(self.WORKSPACE_DIR).resolve()
 
 

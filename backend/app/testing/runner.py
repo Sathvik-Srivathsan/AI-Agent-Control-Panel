@@ -28,7 +28,7 @@ def execute_eval_suite(
     if not cases:
         raise ValueError(f"EvalSuite '{suite_id}' contains no test cases")
 
-    client = llm_client or LLMClient()
+    client = llm_client or LLMClient(stream=True)
     eval_run_id = str(uuid.uuid4())
     suite_start = time.time()
 

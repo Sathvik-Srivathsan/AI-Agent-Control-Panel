@@ -117,3 +117,27 @@ def test_run_agent_max_turns():
 
     assert result.status == "max_turns_exceeded"
     assert result.llm_requests == 10
+
+
+def test_run_agent_inline_tool_call_fallback():
+    agent = make_agent()
+
+    tool_response = LLMResponse(
+        content='I will inspect the files now.\n{"name": "list_files", "arguments": {"path": ""}}',
+        tool_calls=[],
+        finish_reason="stop",
+    )
+    final_response = LLMResponse(content="Workspace has hello.py", finish_reason="stop")
+
+    mock_client = MagicMock(spec=LLMClient)
+    mock_client.chat.side_effect = [tool_response, final_response]
+
+    with patch("app.ai.agent.execute_tool") as mock_exec:
+        mock_exec.return_value = "f hello.py"
+        result = run_agent(agent, "list files", mock_client)
+
+    assert result.status == "success"
+    assert result.final_response == "Workspace has hello.py"
+    assert len(result.tool_calls) == 1
+    assert result.tool_calls[0].tool_name == "list_files"
+    assert result.llm_requests == 2

@@ -33,3 +33,12 @@ def test_prompt_templates_crud():
     # Verify 404
     del_res_again = client.delete(f"/prompt-templates/{new_id}")
     assert del_res_again.status_code == 404
+
+
+def test_prompt_templates_filtered_by_agent():
+    for agent_id in ("code-assistant", "software-engineer", "qa-auditor"):
+        res = client.get(f"/prompt-templates?agent_id={agent_id}")
+        assert res.status_code == 200
+        items = res.json()
+        assert len(items) >= 5
+        assert all(t["agent_id"] in (agent_id, "all") for t in items)

@@ -1,9 +1,11 @@
+from pathlib import Path
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from app.core.config import settings
 from app.db.models import Base
 
-engine = create_engine(f"sqlite:///{settings.workspace_path.parent / 'agent_control.db'}", connect_args={"check_same_thread": False})
+_DB_PATH = Path(__file__).resolve().parents[2] / "agent_control.db"
+engine = create_engine(f"sqlite:///{_DB_PATH}", connect_args={"check_same_thread": False})
 SessionLocal = sessionmaker(bind=engine)
 
 
@@ -42,6 +44,13 @@ def _migrate():
         if agent_rows and "tools" not in agent_columns:
             conn.exec_driver_sql(
                 "ALTER TABLE agents ADD COLUMN tools TEXT NOT NULL DEFAULT ''"
+            )
+
+        tpl_rows = conn.exec_driver_sql("PRAGMA table_info(prompt_templates)").fetchall()
+        tpl_columns = {row[1] for row in tpl_rows}
+        if tpl_rows and "agent_id" not in tpl_columns:
+            conn.exec_driver_sql(
+                "ALTER TABLE prompt_templates ADD COLUMN agent_id TEXT NOT NULL DEFAULT 'all'"
             )
 
 

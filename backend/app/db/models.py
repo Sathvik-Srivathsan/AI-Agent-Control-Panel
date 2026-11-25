@@ -81,6 +81,7 @@ class PromptTemplate(Base):
     title = Column(String, nullable=False)
     description = Column(Text, nullable=False, default="")
     category = Column(String, nullable=False, default="general")
+    agent_id = Column(String, nullable=False, default="all")
     template = Column(Text, nullable=False)
     created_at = Column(DateTime, nullable=False, server_default=func.now())
 

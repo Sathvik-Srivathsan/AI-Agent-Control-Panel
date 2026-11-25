@@ -213,7 +213,7 @@ def run_agent_endpoint(agent_id: str, req: RunRequest, db: Session = Depends(get
     db.add(Message(id=str(uuid.uuid4()), run_id=run_id, role="user", content=req.prompt))
     db.commit()
 
-    llm_client = LLMClient()
+    llm_client = LLMClient(stream=True)
     result = run_agent(agent, req.prompt, llm_client, history=history)
 
     duration_ms = int((time.time() - start_time) * 1000)
@@ -311,7 +311,7 @@ def run_agent_stream_endpoint(agent_id: str, req: RunRequest, db: Session = Depe
 
             event_q: queue.Queue = queue.Queue()
             history = _get_thread_history(stream_db, req.thread_id) if req.thread_id else []
-            llm_client = LLMClient()
+            llm_client = LLMClient(stream=True)
 
             def on_event(ev_name: str, payload: dict):
                 event_q.put((ev_name, payload))

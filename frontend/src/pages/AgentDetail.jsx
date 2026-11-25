@@ -44,7 +44,7 @@ export default function AgentDetail() {
   useEffect(() => {
     loadAgent();
     fetchTools().then(setAllTools).catch(() => {});
-    fetchPromptTemplates().then(setTemplates).catch(() => {});
+    fetchPromptTemplates(agentId).then(setTemplates).catch(() => {});
   }, [agentId]);
 
   const handleSaveEdit = async () => {
@@ -218,14 +218,31 @@ export default function AgentDetail() {
             {threadId && <span className="badge" style={{ marginLeft: "12px" }}>Thread: {threadId.slice(0, 8)}</span>}
           </div>
           {templates.length > 0 && (
-            <select onChange={handleApplyTemplate} defaultValue="" style={{ maxWidth: "220px", padding: "4px 8px" }}>
-              <option value="" disabled>Load prompt template...</option>
+            <select onChange={handleApplyTemplate} defaultValue="" style={{ maxWidth: "260px", padding: "4px 8px" }}>
+              <option value="" disabled>Load prompt for {agent.name} ({templates.length})...</option>
               {templates.map((t) => (
-                <option key={t.id} value={t.id}>{t.title}</option>
+                <option key={t.id} value={t.id}>[{t.category}] {t.title}</option>
               ))}
             </select>
           )}
         </div>
+
+        {templates.length > 0 && (
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "6px", marginBottom: "10px" }}>
+            {templates.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                className="btn"
+                style={{ fontSize: "12px", padding: "4px 10px" }}
+                onClick={() => setPrompt(t.template)}
+                title={t.description}
+              >
+                {t.title}
+              </button>
+            ))}
+          </div>
+        )}
 
         <textarea
           value={prompt}

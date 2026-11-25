@@ -162,8 +162,9 @@ export async function fetchMetrics() {
   return res.json();
 }
 
-export async function fetchPromptTemplates() {
-  const res = await fetch(`${API_BASE}/prompt-templates`);
+export async function fetchPromptTemplates(agentId = null) {
+  const q = agentId ? `?agent_id=${encodeURIComponent(agentId)}` : "";
+  const res = await fetch(`${API_BASE}/prompt-templates${q}`);
   return res.json();
 }
 

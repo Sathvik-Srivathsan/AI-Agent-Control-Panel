@@ -2,7 +2,7 @@ import json
 import time
 from dataclasses import dataclass, field
 from typing import Any, Callable
-from app.ai.client import LLMClient, LLMMessage, LLMResponse
+from app.ai.client import LLMClient, LLMMessage, LLMResponse, LLMToolCall
 from app.ai.prompts import build_system_prompt, build_tool_definitions
 from app.tools.registry import execute_tool, list_tools
 from app.db.models import Agent
@@ -39,6 +39,57 @@ def _estimate_tokens(text: str) -> int:
     return max(1, len(text) // 4)
 
 
+def _extract_inline_tool_calls(
+    content: str | None,
+    allowed_tools: set[str],
+    round_idx: int,
+) -> list[LLMToolCall]:
+    """Fallback parser for local models that emit JSON tool calls in message text."""
+    if not content or "{" not in content or not allowed_tools:
+        return []
+
+    decoder = json.JSONDecoder()
+    extracted: list[LLMToolCall] = []
+    idx = 0
+    length = len(content)
+
+    while idx < length:
+        brace = content.find("{", idx)
+        if brace == -1:
+            break
+        try:
+            obj, end = decoder.raw_decode(content, brace)
+        except json.JSONDecodeError:
+            idx = brace + 1
+            continue
+
+        idx = end
+        if not isinstance(obj, dict):
+            continue
+
+        fn_name = obj.get("name") or obj.get("tool")
+        if not isinstance(fn_name, str) or fn_name not in allowed_tools:
+            continue
+
+        if "arguments" in obj or "parameters" in obj or "args" in obj:
+            raw_args = obj.get("arguments", obj.get("parameters", obj.get("args", {})))
+            if isinstance(raw_args, dict):
+                args_str = json.dumps(raw_args)
+            elif isinstance(raw_args, str):
+                args_str = raw_args
+            else:
+                args_str = "{}"
+            extracted.append(
+                LLMToolCall(
+                    id=f"inline_{round_idx}_{len(extracted)}",
+                    function=fn_name,
+                    arguments=args_str,
+                )
+            )
+
+    return extracted
+
+
 def run_agent(
     agent: Agent,
     prompt: str,
@@ -57,6 +108,7 @@ def run_agent(
 
     tools_spec = getattr(agent, "tools", None)
     tool_defs = build_tool_definitions(tools_spec)
+    allowed_tool_names = {t["function"]["name"] for t in tool_defs}
     tool_call_records: list[ToolCallRecord] = []
     llm_requests = 0
     prompt_tokens = 0
@@ -98,19 +150,25 @@ def run_agent(
             prompt_tokens += _estimate_tokens(str(in_chars))
             completion_tokens += _estimate_tokens(str(out_chars))
 
-        if response.tool_calls:
+        effective_tool_calls = response.tool_calls
+        if not effective_tool_calls and response.content:
+            effective_tool_calls = _extract_inline_tool_calls(
+                response.content, allowed_tool_names, round_idx
+            )
+
+        if effective_tool_calls:
             messages.append(
                 LLMMessage(
                     role="assistant",
                     content=response.content or "",
                     tool_calls=[
                         {"id": tc.id, "function": {"name": tc.function, "arguments": tc.arguments}}
-                        for tc in response.tool_calls
+                        for tc in effective_tool_calls
                     ],
                 )
             )
 
-            for tc in response.tool_calls:
+            for tc in effective_tool_calls:
                 if on_event:
                     on_event("tool_call_start", {"tool": tc.function, "arguments": tc.arguments})
 
