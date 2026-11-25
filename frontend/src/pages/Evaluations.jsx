@@ -36,10 +36,16 @@ export default function Evaluations() {
       setAgents(agentsData);
       setMcpServers(mcpData);
       if (suitesData.length > 0 && !selectedSuiteId) {
-        setSelectedSuiteId(suitesData[0].id);
-        loadSuiteDetail(suitesData[0].id);
-      }
-      if (agentsData.length > 0 && !selectedAgentId) {
+        const firstSuiteId = suitesData[0].id;
+        setSelectedSuiteId(firstSuiteId);
+        loadSuiteDetail(firstSuiteId);
+        const preferred = SUITE_DEFAULT_AGENT[firstSuiteId];
+        if (preferred && agentsData.some((a) => a.id === preferred)) {
+          setSelectedAgentId(preferred);
+        } else if (agentsData.length > 0) {
+          setSelectedAgentId(agentsData[0].id);
+        }
+      } else if (agentsData.length > 0 && !selectedAgentId) {
         setSelectedAgentId(agentsData[0].id);
       }
     } catch (err) {
@@ -58,23 +64,41 @@ export default function Evaluations() {
     }
   };
 
+  const SUITE_DEFAULT_AGENT = {
+    "suite-code-inspection": "code-assistant",
+    "suite-sw-engineer": "software-engineer",
+    "suite-qa-auditor": "qa-auditor",
+  };
+
   const handleSelectSuite = (suiteId) => {
     setSelectedSuiteId(suiteId);
+    const preferredAgent = SUITE_DEFAULT_AGENT[suiteId];
+    if (preferredAgent && agents.some((a) => a.id === preferredAgent)) {
+      setSelectedAgentId(preferredAgent);
+    }
     loadSuiteDetail(suiteId);
   };
 
   const handleRunSuite = async () => {
-    if (!selectedSuiteId || !selectedAgentId) return;
+    if (!selectedSuiteId || !selectedAgentId || running) return;
     setRunning(true);
     setError(null);
     setEvalResult(null);
     setScorecard(null);
     try {
-      const res = await runEvalSuite(selectedSuiteId, selectedAgentId);
+      const res = await runEvalSuite(selectedSuiteId, selectedAgentId, true);
       setEvalResult(res);
-      if (res.id) {
+      if (!res.id) return;
+
+      // Poll until background evaluation finishes
+      const pollDeadline = Date.now() + 180000;
+      while (Date.now() < pollDeadline) {
         const sc = await fetchEvalRun(res.id);
         setScorecard(sc);
+        if (sc.status !== "running") {
+          break;
+        }
+        await new Promise((r) => setTimeout(r, 1500));
       }
     } catch (err) {
       setError(err.message || "Evaluation execution failed");
@@ -281,11 +305,13 @@ export default function Evaluations() {
                 </div>
               </div>
               <div className="card-body">
-                <h4 style={{ marginBottom: "12px", fontSize: "14px" }}>Per-Case Results:</h4>
+                <h4 style={{ marginBottom: "12px", fontSize: "14px" }}>
+                  Per-Case Results ({scorecard.cases?.length || 0} / {scorecard.total_cases}):
+                </h4>
                 <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-                  {scorecard.results?.map((r) => (
+                  {scorecard.cases?.map((r) => (
                     <div
-                      key={r.id}
+                      key={r.case_id}
                       style={{
                         padding: "12px",
                         backgroundColor: r.passed ? "rgba(34, 197, 94, 0.05)" : "rgba(239, 68, 68, 0.05)",
@@ -307,8 +333,13 @@ export default function Evaluations() {
                         </span>
                       </div>
                       <div style={{ fontSize: "12px", marginBottom: "6px" }}>
-                        Duration: {r.duration_ms}ms | Tools called: <code>{r.tools_called?.join(", ") || "none"}</code>
+                        Duration: {r.duration_ms}ms | Tools called: <code>{r.actual_tools?.join(", ") || "none"}</code>
                       </div>
+                      {r.error && (
+                        <div style={{ fontSize: "12px", color: "#f87171", marginBottom: "6px" }}>
+                          Error: {r.error}
+                        </div>
+                      )}
                       {/* Assertion List */}
                       {r.assertions?.length > 0 && (
                         <div style={{ marginTop: "8px", fontSize: "12px" }}>

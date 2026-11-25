@@ -1,4 +1,4 @@
-const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:8000";
+const API_BASE = import.meta.env.VITE_API_URL || "/api";
 
 export async function fetchHealth() {
   const res = await fetch(`${API_BASE}/health`);
@@ -59,14 +59,21 @@ export async function fetchTools() {
 }
 
 export async function runAgent(agentId, prompt, threadId = null) {
-  const res = await fetch(`${API_BASE}/agents/${agentId}/run`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ prompt, thread_id: threadId }),
-  });
+  let res;
+  try {
+    res = await fetch(`${API_BASE}/agents/${agentId}/run`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ prompt, thread_id: threadId }),
+    });
+  } catch (err) {
+    throw new Error(
+      `Cannot reach backend API (${err.message || "NetworkError"}). Make sure start-all.ps1 is running.`
+    );
+  }
   if (!res.ok) {
-    const err = await res.json();
-    throw new Error(err.detail || "Run failed");
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || `Run failed (HTTP ${res.status})`);
   }
   return res.json();
 }
@@ -238,11 +245,11 @@ export async function fetchEvalSuite(suiteId) {
   return res.json();
 }
 
-export async function runEvalSuite(suiteId, agentId) {
+export async function runEvalSuite(suiteId, agentId, asyncMode = true) {
   const res = await fetch(`${API_BASE}/evals/suites/${suiteId}/run`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ agent_id: agentId }),
+    body: JSON.stringify({ agent_id: agentId, async_mode: asyncMode }),
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));

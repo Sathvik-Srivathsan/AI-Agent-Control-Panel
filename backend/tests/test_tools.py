@@ -94,3 +94,8 @@ def test_read_file_not_found():
 def test_read_file_directory():
     result = read_file("subdir")
     assert "Error" in result
+
+
+def test_read_file_accepts_workspace_prefix(sample_workspace):
+    assert read_file("workspace/hello.txt") == "hello world"
+    assert "f hello.txt" in list_files("workspace")

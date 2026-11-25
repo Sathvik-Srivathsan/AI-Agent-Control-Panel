@@ -15,6 +15,7 @@ def execute_eval_suite(
     agent_id: str,
     db: Session,
     llm_client: LLMClient | None = None,
+    existing_eval_run_id: str | None = None,
 ) -> EvalRun:
     suite = db.query(EvalSuite).filter(EvalSuite.id == suite_id).first()
     if not suite:
@@ -29,19 +30,27 @@ def execute_eval_suite(
         raise ValueError(f"EvalSuite '{suite_id}' contains no test cases")
 
     client = llm_client or LLMClient(stream=True)
-    eval_run_id = str(uuid.uuid4())
     suite_start = time.time()
 
-    eval_run = EvalRun(
-        id=eval_run_id,
-        suite_id=suite_id,
-        agent_id=agent_id,
-        status="running",
-        total_cases=len(cases),
-        started_at=datetime.now(timezone.utc),
-    )
-    db.add(eval_run)
-    db.commit()
+    if existing_eval_run_id:
+        eval_run = db.query(EvalRun).filter(EvalRun.id == existing_eval_run_id).first()
+        if not eval_run:
+            raise ValueError(f"EvalRun '{existing_eval_run_id}' not found")
+        eval_run_id = eval_run.id
+        eval_run.total_cases = len(cases)
+        db.commit()
+    else:
+        eval_run_id = str(uuid.uuid4())
+        eval_run = EvalRun(
+            id=eval_run_id,
+            suite_id=suite_id,
+            agent_id=agent_id,
+            status="running",
+            total_cases=len(cases),
+            started_at=datetime.now(timezone.utc),
+        )
+        db.add(eval_run)
+        db.commit()
 
     passed_count = 0
     failed_count = 0
@@ -113,6 +122,9 @@ def execute_eval_suite(
             error=report.error,
         )
         db.add(result_record)
+        eval_run.passed_cases = passed_count
+        eval_run.failed_cases = failed_count
+        eval_run.score = int(total_case_scores / (passed_count + failed_count))
         db.commit()
 
     suite_duration = int((time.time() - suite_start) * 1000)

@@ -48,7 +48,7 @@ if (Test-Port 8080) {
     Write-Host '[3/4] Backend    already running      (:8080)' -ForegroundColor Green
 } else {
     Write-Host '[3/4] Backend    starting...' -ForegroundColor Yellow
-    Start-Process cmd -ArgumentList '/k','title Backend_uvicorn_8080 && python -m uvicorn app.main:app --reload --reload-dir app --reload-exclude "*.db*" --port 8080' -WorkingDirectory $backendDir
+    Start-Process cmd -ArgumentList '/k','title Backend_uvicorn_8080 && python -m uvicorn app.main:app --host 0.0.0.0 --port 8080' -WorkingDirectory $backendDir
     Start-Sleep -Seconds 2
 }
 

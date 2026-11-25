@@ -170,3 +170,19 @@ def test_advanced_tools():
         res = http_request("https://api.example.com/health")
         assert "Status: 200" in res
         assert '{"status": "ok"}' in res
+
+
+def test_eval_suite_async_mode_returns_running():
+    suites_res = client.get("/evals/suites")
+    suite_id = suites_res.json()[0]["id"]
+
+    with patch("app.api.routes_evals.threading.Thread") as mock_thread:
+        run_res = client.post(
+            f"/evals/suites/{suite_id}/run",
+            json={"agent_id": "code-assistant", "async_mode": True},
+        )
+        assert run_res.status_code == 200
+        data = run_res.json()
+        assert data["status"] == "running"
+        assert data["total_cases"] > 0
+        mock_thread.return_value.start.assert_called_once()

@@ -5,7 +5,10 @@ from app.core.config import settings
 from app.db.models import Base
 
 _DB_PATH = Path(__file__).resolve().parents[2] / "agent_control.db"
-engine = create_engine(f"sqlite:///{_DB_PATH}", connect_args={"check_same_thread": False})
+engine = create_engine(
+    f"sqlite:///{_DB_PATH}",
+    connect_args={"check_same_thread": False, "timeout": 30},
+)
 SessionLocal = sessionmaker(bind=engine)
 
 

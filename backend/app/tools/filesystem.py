@@ -5,9 +5,22 @@ from app.core.config import settings
 
 
 def _validate_path(requested: str) -> Path:
-    workspace = settings.workspace_path
-    resolved = (workspace / requested).resolve()
-    if not str(resolved).startswith(str(workspace)):
+    workspace = settings.workspace_path.resolve()
+    cleaned = (requested or "").strip()
+    # Allow LLMs passing "workspace" or "workspace/foo.py" unless an actual "workspace" subdir exists
+    if cleaned in ("", ".", "./", "workspace", "workspace/", "workspace\\") and not (workspace / "workspace").exists():
+        return workspace
+    for prefix in ("workspace/", "workspace\\"):
+        if cleaned.startswith(prefix) and not (workspace / "workspace").exists():
+            cleaned = cleaned[len(prefix):]
+            break
+
+    req_path = Path(cleaned)
+    if req_path.is_absolute():
+        raise PermissionError(f"Path traversal denied: {requested}")
+
+    resolved = (workspace / req_path).resolve()
+    if not resolved.is_relative_to(workspace):
         raise PermissionError(f"Path traversal denied: {requested}")
     return resolved
 

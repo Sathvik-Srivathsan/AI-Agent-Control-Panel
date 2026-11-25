@@ -1,11 +1,13 @@
 import json
+import threading
 import uuid
+from datetime import datetime, timezone
 from typing import Any
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from app.db.database import get_db
+from app.db.database import get_db, SessionLocal
 from app.db.models import EvalSuite, EvalCase, EvalRun, EvalResult, Agent
 from app.testing.runner import execute_eval_suite
 from app.mcp.manager import mcp_manager
@@ -32,6 +34,7 @@ class EvalCaseCreate(BaseModel):
 
 class EvalRunTrigger(BaseModel):
     agent_id: str
+    async_mode: bool = False
 
 
 @router.get("/suites")
@@ -146,6 +149,49 @@ def run_eval_suite(suite_id: str, req: EvalRunTrigger, db: Session = Depends(get
     agent = db.query(Agent).filter(Agent.id == req.agent_id).first()
     if not agent:
         raise HTTPException(status_code=404, detail=f"Agent '{req.agent_id}' not found")
+
+    if req.async_mode:
+        eval_run_id = str(uuid.uuid4())
+        total_cases = db.query(EvalCase).filter(EvalCase.suite_id == suite_id).count()
+        if total_cases == 0:
+            raise HTTPException(status_code=400, detail=f"Suite '{suite_id}' contains no test cases")
+
+        eval_run = EvalRun(
+            id=eval_run_id,
+            suite_id=suite_id,
+            agent_id=req.agent_id,
+            status="running",
+            total_cases=total_cases,
+            started_at=datetime.now(timezone.utc),
+        )
+        db.add(eval_run)
+        db.commit()
+
+        def _bg_eval():
+            bg_db = SessionLocal()
+            try:
+                execute_eval_suite(suite_id, req.agent_id, bg_db, existing_eval_run_id=eval_run_id)
+            except Exception:
+                er = bg_db.query(EvalRun).filter(EvalRun.id == eval_run_id).first()
+                if er and er.status == "running":
+                    er.status = "failed"
+                    er.completed_at = datetime.now(timezone.utc)
+                    bg_db.commit()
+            finally:
+                bg_db.close()
+
+        threading.Thread(target=_bg_eval, daemon=True).start()
+        return {
+            "id": eval_run_id,
+            "suite_id": suite_id,
+            "agent_id": req.agent_id,
+            "status": "running",
+            "score": 0,
+            "total_cases": total_cases,
+            "passed_cases": 0,
+            "failed_cases": 0,
+            "duration_ms": 0,
+        }
 
     try:
         eval_run = execute_eval_suite(suite_id, req.agent_id, db)
