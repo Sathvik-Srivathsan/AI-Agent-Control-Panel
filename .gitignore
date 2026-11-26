@@ -16,3 +16,4 @@ node_modules/
 .coverage
 htmlcov/
 Prompt.md
+docs/
