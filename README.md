@@ -46,7 +46,6 @@ The application uses **OmniRoute** as an OpenAI-compatible model gateway, allowi
     │◄┈┈┈┈┈┈┈┈┈┈┈┈┤               │                │                │             │
     │             │               │                │                │             │
 ```
-
 SQLite stores:
 
 - agents
